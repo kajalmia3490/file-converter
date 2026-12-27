@@ -35,6 +35,11 @@ http://127.0.0.1:5000
 >
 > ✅ **বাংলা support:** PDF তৈরিতে bundled **Hind Siliguri** font + HarfBuzz shaping
 > ব্যবহার করা হয়, তাই বাংলা Word/Excel → PDF-এও ঠিকঠাক আসে (যুক্তাক্ষর, ি-কার সব ঠিক)।
+>
+> 🎨 **Format preservation:** Word → PDF-এ alignment, font size/color, table width/shading/merge,
+> list numbering, page break, image size, page size/margin, header/footer ধরে রাখা হয়।
+> PDF → Word-এ original indent/alignment রাখা হয়, শুধু table যাতে page-এর বাইরে না যায় সেটা ঠিক করা হয়।
+> Server-এ LibreOffice থাকলে Word → PDF-এ সেটাই ব্যবহৃত হয় (সবচেয়ে বিশ্বস্ত fidelity), না থাকলে built-in engine।
 
 ---
 
