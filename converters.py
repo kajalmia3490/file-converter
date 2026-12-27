@@ -294,6 +294,274 @@ def docx_to_pdf(in_path, out_path):
 
 
 # ---------------------------------------------------------------- PDF -> Word
+def _twips(emu):
+    return int(round(emu / 635.0)) if emu else 0
+
+
+def _fix_table_widths(table, avail_twips):
+    """Make gridCol widths == cell widths and keep table inside the page.
+
+    pdf2docx writes equal gridCol widths but proportional tcW cell widths,
+    plus a tblInd indent. Renderers that prefer the grid (LibreOffice)
+    then push the table past the right margin. We sync grid to cells and
+    scale everything so indent + table width <= available width.
+    """
+    from docx.oxml.ns import qn
+
+    tbl = table._tbl
+    grid_cols = tbl.tblGrid.findall(qn("w:gridCol")) if tbl.tblGrid is not None else []
+    if not grid_cols:
+        return
+    ncols = len(grid_cols)
+
+    def cell_span(cell):
+        tcPr = cell._tc.find(qn("w:tcPr"))
+        if tcPr is not None:
+            gs = tcPr.find(qn("w:gridSpan"))
+            if gs is not None:
+                try:
+                    return max(1, int(gs.get(qn("w:val")) or 1))
+                except ValueError:
+                    return 1
+        return 1
+
+    def cell_width_twips(cell):
+        tcPr = cell._tc.find(qn("w:tcPr"))
+        if tcPr is not None:
+            tcW = tcPr.find(qn("w:tcW"))
+            if tcW is not None:
+                try:
+                    return int(float(tcW.get(qn("w:w")) or 0))
+                except ValueError:
+                    return 0
+        return 0
+
+    col_widths = [0] * ncols
+    for row in table.rows:
+        trial = [0] * ncols
+        col = 0
+        ok = True
+        for cell in row.cells:
+            span = cell_span(cell)
+            w = cell_width_twips(cell)
+            if w <= 0 or col + span > ncols:
+                ok = False
+                break
+            for k in range(span):
+                trial[col + k] = w // span
+            col += span
+        if ok and sum(trial) > 0:
+            col_widths = trial
+            break
+    if sum(col_widths) <= 0:
+        try:
+            col_widths = [int(float(gc.get(qn("w:w")) or 0)) for gc in grid_cols]
+        except ValueError:
+            return
+    if sum(col_widths) <= 0:
+        return
+
+    tblPr = tbl.tblPr
+    indent_twips = 0
+    if tblPr is not None:
+        ind = tblPr.find(qn("w:tblInd"))
+        if ind is not None:
+            try:
+                indent_twips = int(float(ind.get(qn("w:w")) or 0))
+            except ValueError:
+                indent_twips = 0
+    target = min(sum(col_widths), avail_twips - indent_twips)
+    if target <= 0:
+        target = avail_twips
+        indent_twips = 0
+        if tblPr is not None:
+            ind = tblPr.find(qn("w:tblInd"))
+            if ind is not None:
+                ind.set(qn("w:w"), "0")
+
+    total = sum(col_widths)
+    new_widths = [max(50, int(round(w * target / total))) for w in col_widths]
+    new_widths[-1] += target - sum(new_widths)  # exact total (absorbs rounding)
+
+    for gc, w in zip(grid_cols, new_widths):
+        gc.set(qn("w:w"), str(w))
+
+    if tblPr is not None:
+        tblW = tblPr.find(qn("w:tblW"))
+        if tblW is None:
+            tblW = tblPr.makeelement(qn("w:tblW"), {})
+            tblPr.insert(0, tblW)
+        tblW.set(qn("w:type"), "dxa")
+        tblW.set(qn("w:w"), str(target))
+
+    for row in table.rows:
+        col = 0
+        for cell in row.cells:
+            span = cell_span(cell)
+            if col + span > ncols:
+                break
+            w = sum(new_widths[col:col + span])
+            tcPr = cell._tc.get_or_add_tcPr()
+            tcW = tcPr.find(qn("w:tcW"))
+            if tcW is None:
+                tcW = tcPr.makeelement(qn("w:tcW"), {})
+                tcPr.append(tcW)
+            tcW.set(qn("w:type"), "dxa")
+            tcW.set(qn("w:w"), str(w))
+            col += span
+
+
+def _fix_docx_layout(docx_path):
+    """Clean up pdf2docx output so it renders tidily in Word/LibreOffice:
+
+    * tables fit inside the page (grid synced to cell widths, no overflow)
+    * centered lines that pdf2docx encodes as right-align + huge right
+      indent become real CENTER alignment (they drift otherwise when the
+      viewer substitutes fonts)
+    * oversized paragraph indents/spacing are capped, exact line spacing
+      becomes proportional (no clipped lines on font substitution)
+    * stray lone-bullet paragraphs and over-wide inline images are fixed
+    """
+    from docx import Document
+    from docx.oxml.ns import qn
+
+    doc = Document(docx_path)
+    if not doc.sections:
+        return
+    sec = doc.sections[0]
+    avail_twips = _twips(sec.page_width - sec.left_margin - sec.right_margin)
+    avail_emu = sec.page_width - sec.left_margin - sec.right_margin
+    if avail_twips <= 0 or avail_emu <= 0:
+        return
+
+    # --- tables (recursive: tables can nest inside layout tables) ---
+    def iter_tables(tables):
+        for t in tables:
+            yield t
+            for cell in t.rows[0].cells if t.rows else []:
+                yield from iter_tables(cell.tables)
+
+    seen = set()
+    for t in iter_tables(doc.tables):
+        if id(t._tbl) in seen:
+            continue
+        seen.add(id(t._tbl))
+        try:
+            _fix_table_widths(t, avail_twips)
+        except Exception:
+            pass
+
+    # --- paragraphs ---
+    def iter_paras():
+        for p in doc.paragraphs:
+            yield p
+        stack = list(doc.tables)
+        while stack:
+            t = stack.pop()
+            for row in t.rows:
+                for cell in row.cells:
+                    for p in cell.paragraphs:
+                        yield p
+                    stack.extend(cell.tables)
+
+    stray = ("•", "·", "●", "-", "–", "—", ".")
+    for p in list(iter_paras()):
+        text = p.text or ""
+        # Remove lone bullet/dot paragraphs (stray artifacts), but never
+        # ones containing a drawing/image.
+        xml = p._p.xml
+        if text.strip() in stray and "<w:drawing" not in xml and "<w:pict" not in xml:
+            parent = p._p.getparent()
+            if parent is not None:
+                parent.remove(p._p)
+            continue
+
+        pPr = p._p.find(qn("w:pPr"))
+        if pPr is None:
+            continue
+
+        ind = pPr.find(qn("w:ind"))
+        left = right = first = 0
+        if ind is not None:
+            for attr, var in (("w:left", "left"), ("w:right", "right"),
+                              ("w:firstLine", "first")):
+                raw = ind.get(qn(attr))
+                try:
+                    val = int(float(raw)) if raw else 0
+                except ValueError:
+                    val = 0
+                if var == "left":
+                    left = val
+                elif var == "right":
+                    right = val
+                else:
+                    first = val
+
+        jc_el = pPr.find(qn("w:jc"))
+        jc = jc_el.get(qn("w:val")) if jc_el is not None else None
+        single_line = "\n" not in text.strip()
+
+        if ind is not None:
+            if jc == "center":
+                left = right = first = 0
+            elif jc == "right":
+                if single_line and len(text.strip()) <= 90 and right > 720:
+                    # Centered in the PDF, encoded as right + right indent.
+                    jc_el.set(qn("w:val"), "center")
+                    jc = "center"
+                left = right = first = 0
+            else:  # left / justified / unspecified: normal flowing text
+                right = 0
+                left = min(left, 1440)
+                if first > 720:
+                    first = 0
+            ind.set(qn("w:left"), str(left))
+            ind.set(qn("w:right"), str(right))
+            ind.set(qn("w:firstLine"), str(first))
+
+        spacing = pPr.find(qn("w:spacing"))
+        if spacing is not None:
+            for attr, cap in (("w:before", 1200), ("w:after", 720)):
+                raw = spacing.get(qn(attr))
+                if raw:
+                    try:
+                        if int(float(raw)) > cap:
+                            spacing.set(qn(attr), str(cap))
+                    except ValueError:
+                        pass
+            if spacing.get(qn("w:lineRule")) == "exact":
+                line_twips = 0
+                try:
+                    line_twips = int(float(spacing.get(qn("w:line")) or 0))
+                except ValueError:
+                    pass
+                max_pt = 0.0
+                for run in p.runs:
+                    sz = run._r.find(qn("w:rPr"))
+                    sz_el = sz.find(qn("w:sz")) if sz is not None else None
+                    if sz_el is not None:
+                        try:
+                            max_pt = max(max_pt, int(sz_el.get(qn("w:val"))) / 2.0)
+                        except (TypeError, ValueError):
+                            pass
+                if line_twips and max_pt:
+                    ratio = min(1.6, max(1.0, (line_twips / 20.0) / (1.2 * max_pt)))
+                    spacing.set(qn("w:line"), str(int(round(ratio * 240))))
+                    spacing.set(qn("w:lineRule"), "auto")
+
+    # --- inline images wider than the page text area ---
+    for shape in doc.inline_shapes:
+        try:
+            if shape.width and shape.width > avail_emu:
+                ratio = avail_emu / shape.width
+                shape.height = int(shape.height * ratio) if shape.height else shape.height
+                shape.width = avail_emu
+        except Exception:
+            pass
+
+    doc.save(docx_path)
+
+
 def pdf_to_docx(in_path, out_path):
     import logging
     for _name in ("pdf2docx", "fontTools", "fontTools.subset", "PIL"):
@@ -301,9 +569,13 @@ def pdf_to_docx(in_path, out_path):
     from pdf2docx import Converter
     cv = Converter(in_path)
     try:
-        cv.convert(out_path)
+        cv.convert(out_path, multi_processing=False)
     finally:
         cv.close()
+    try:
+        _fix_docx_layout(out_path)
+    except Exception:
+        pass  # never fail a conversion because of cosmetic cleanup
     return out_path
 
 
