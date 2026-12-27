@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FileConvert — Word, PDF, Excel, Image Converter (Free)</title>
+<meta name="description" content="Free online file converter: Word to PDF, PDF to Word, PDF to Excel, Excel to PDF, JPG to PNG, PNG to JPG, PDF to JPG, Image to PDF — sob ek jaigay, signup chara.">
+<style>
+:root{
+  --bg:#f4f6fb; --card:#fff; --ink:#17203a; --muted:#667085; --line:#e4e8f2;
+  --brand:#5b4dff; --brand2:#00b8a9; --grad:linear-gradient(135deg,#5b4dff,#00b8a9);
+  --radius:16px; --shadow:0 10px 30px rgba(23,32,58,.10);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--brand)}
+header{background:var(--grad);color:#fff;padding:42px 20px 70px;text-align:center}
+header .logo{font-size:15px;letter-spacing:3px;text-transform:uppercase;opacity:.9}
+header h1{margin:8px 0 8px;font-size:clamp(30px,5vw,46px)}
+header p{margin:0;opacity:.92;font-size:clamp(14px,2vw,17px)}
+.badges{margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.badges span{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);padding:5px 12px;border-radius:999px;font-size:13px}
+.wrap{max-width:920px;margin:-46px auto 0;padding:0 16px 40px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:26px;margin-bottom:20px}
+.card h2{margin:0 0 4px;font-size:20px}
+.card .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.dropzone{border:2px dashed #c4cbee;border-radius:14px;padding:38px 16px;text-align:center;cursor:pointer;transition:.15s;background:#fafbff}
+.dropzone:hover,.dropzone.drag{border-color:var(--brand);background:#eff1ff}
+.dropzone .big{font-size:44px;line-height:1}
+.dropzone p{margin:10px 0 2px;font-weight:600}
+.dropzone small{color:var(--muted)}
+#fileInput{display:none}
+.fileinfo{display:none;margin-top:14px;background:#eef6ff;border:1px solid #cfe3ff;border-radius:10px;padding:12px 14px;font-size:14px;word-break:break-all}
+.fileinfo.show{display:block}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:13.5px;cursor:pointer}
+.chip:hover{border-color:var(--brand);color:var(--brand)}
+.chip.active{background:var(--grad);color:#fff;border-color:transparent;font-weight:600}
+label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+select{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff;color:var(--ink)}
+.row{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.row select{flex:1;min-width:180px}
+.btn{border:0;border-radius:12px;padding:14px 26px;font-size:16px;font-weight:700;cursor:pointer;color:#fff;background:var(--grad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand)}
+.convertrow{margin-top:18px}
+.convertrow .btn{width:100%;padding:16px;font-size:17px}
+.alert{display:none;margin-top:16px;border-radius:10px;padding:13px 15px;font-size:14.5px}
+.alert.show{display:block}
+.alert.err{background:#fff1f1;border:1px solid #ffc9c9;color:#8f1d1d}
+.alert.ok{background:#eefcf4;border:1px solid #b8ecd0;color:#116b3c}
+.progress{display:none;height:10px;background:#e9ecf7;border-radius:999px;overflow:hidden;margin-top:16px}
+.progress.show{display:block}
+.progressbar{height:100%;width:35%;background:var(--grad);border-radius:999px;animation:slide 1.1s infinite}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.grid .item{border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid .item b{display:block;margin-bottom:5px}
+.grid .item span{color:var(--muted);font-size:13.5px;line-height:1.5;display:block}
+.steps{counter-reset:s;padding-left:0;list-style:none;margin:0}
+.steps li{padding:8px 0 8px 38px;position:relative;color:#333d5c}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:6px;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+footer{text-align:center;color:var(--muted);font-size:13.5px;padding:10px 16px 34px;line-height:1.9}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">FileConvert</div>
+  <h1>সব ফাইল কনভার্ট, এক ক্লিকে ⚡</h1>
+  <p>Word ⇄ PDF &nbsp;•&nbsp; PDF ⇄ Excel &nbsp;•&nbsp; JPG ⇄ PNG &nbsp;•&nbsp; PDF ⇄ Image — ১০০% ফ্রি, signup লাগবে না</p>
+  <div class="badges">
+    <span>DOCX → PDF</span><span>PDF → DOCX</span><span>PDF → XLSX</span><span>XLSX → PDF</span>
+    <span>JPG → PNG</span><span>PNG → JPG</span><span>JPEG → PNG</span><span>PDF → JPG / PNG</span><span>Image → PDF</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <h2>📁 ফাইল আপলোড করো</h2>
+    <div class="sub">Drag &amp; drop অথবা click করে file select করো। Convert হওয়ার পর সঙ্গে সঙ্গে download হয়ে যাবে। File server-এ store থাকে না — conversion শেষেই মুছে যায়।</div>
+
+    <label class="f" style="margin-top:0">জনপ্রিয় conversion (click করলে target সেট হবে):</label>
+    <div class="chips" id="chips">
+      <button type="button" class="chip" data-from="docx" data-to="pdf">Word → PDF</button>
+      <button type="button" class="chip" data-from="pdf" data-to="docx">PDF → Word</button>
+      <button type="button" class="chip" data-from="pdf" data-to="xlsx">PDF → Excel</button>
+      <button type="button" class="chip" data-from="xlsx" data-to="pdf">Excel → PDF</button>
+      <button type="button" class="chip" data-from="jpg" data-to="png">JPG → PNG</button>
+      <button type="button" class="chip" data-from="png" data-to="jpg">PNG → JPG</button>
+      <button type="button" class="chip" data-from="jpeg" data-to="png">JPEG → PNG</button>
+      <button type="button" class="chip" data-also="image" data-to="pdf">Image → PDF</button>
+      <button type="button" class="chip" data-from="pdf" data-to="jpg">PDF → JPG</button>
+      <button type="button" class="chip" data-from="pdf" data-to="png">PDF → PNG</button>
+    </div>
+
+    <div class="dropzone" id="dropzone" tabindex="0">
+      <div class="big">☁️</div>
+      <p>এখানে file ছাড়ো (drag &amp; drop) অথবা click করো</p>
+      <small>DOCX, PDF, XLSX, XLS, CSV, JPG, JPEG, PNG, WebP, BMP, GIF, TIFF • সর্বোচ্চ 100 MB</small>
+      <input type="file" id="fileInput" accept=".docx,.pdf,.xlsx,.xls,.csv,.jpg,.jpeg,.png,.webp,.bmp,.gif,.tiff,.tif">
+    </div>
+
+    <div class="fileinfo" id="fileInfo"></div>
+
+    <label class="f" for="target">কোন format-এ convert করতে চাও?</label>
+    <div class="row">
+      <select id="target"></select>
+    </div>
+
+    <div class="convertrow">
+      <button class="btn" id="convertBtn" disabled>🚀 Convert করো</button>
+    </div>
+    <div class="progress" id="progress"><div class="progressbar"></div></div>
+    <div class="alert err" id="errBox"></div>
+    <div class="alert ok" id="okBox"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔄 সব supported conversion</h2>
+    <div class="sub">একই engine সব image format-এর জন্য কাজ করে — যেকোনো ছবিকে যেকোনো format-এ বদলাও।</div>
+    <div class="grid">
+      <div class="item"><b>📄 Word ⇄ PDF</b><span>.docx → .pdf<br>.pdf → .docx</span></div>
+      <div class="item"><b>📊 Excel ⇄ PDF</b><span>.pdf → .xlsx (table ধরে)<br>.xlsx / .xls / .csv → .pdf</span></div>
+      <div class="item"><b>🖼️ Image ⇄ Image</b><span>JPG, JPEG, PNG, WebP, BMP, GIF, TIFF — এক format থেকে অন্য format</span></div>
+      <div class="item"><b>🖼️ ⇄ 📄 PDF</b><span>Image → PDF<br>PDF → JPG / PNG / JPEG (multi-page হলে ZIP)</span></div>
+      <div class="item"><b>➕ Bonus</b><span>PDF → TXT &nbsp;•&nbsp; Excel ⇄ CSV &nbsp;•&nbsp; CSV → Excel</span></div>
+      <div class="item"><b>🔒 Privacy</b><span>File upload শুধু conversion-এর জন্য; সাথে সাথে server থেকে মুছে ফেলা হয়।</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>কীভাবে ব্যবহার করবে?</h2>
+    <ol class="steps">
+      <li>উপরের বাক্সে তোমার file drag &amp; drop করো / select করো।</li>
+      <li>“কোন format-এ convert করতে চাও?”-এ target format বেছে নাও (file অনুযায়ী auto list আসবে)।</li>
+      <li><b>Convert করো</b> বাটনে click করো — download automatic শুরু হবে।</li>
+    </ol>
+  </div>
+</div>
+
+<footer>
+  FileConvert • Python (Flask) দিয়ে তৈরি • ফ্রি ও ওপেন সোর্স<br>
+  <span id="year"></span> • কোনো file server-এ permanently store হয় না
+</footer>
+
+<script>
+const ALLOWED = {{ allowed|tojson }};
+const $ = id => document.getElementById(id);
+const dropzone = $('dropzone'), fileInput = $('fileInput'), targetSel = $('target');
+const convertBtn = $('convertBtn'), fileInfo = $('fileInfo');
+const errBox = $('errBox'), okBox = $('okBox'), progress = $('progress');
+let selectedFile = null, preferredTarget = null;
+
+const FORMAT_NAMES = {
+  pdf:'PDF (.pdf)', docx:'Word (.docx)', xlsx:'Excel (.xlsx)', csv:'CSV (.csv)',
+  jpg:'JPG (.jpg)', jpeg:'JPEG (.jpeg)', png:'PNG (.png)', webp:'WebP (.webp)',
+  bmp:'BMP (.bmp)', gif:'GIF (.gif)', txt:'Text (.txt)'
+};
+
+function extOf(name){ const p = name.toLowerCase().split('.'); return p.length>1 ? p.pop() : ''; }
+
+function refreshTargets(){
+  targetSel.innerHTML = '';
+  if(!selectedFile){ targetSel.innerHTML = '<option>— আগে file select করো —</option>'; return; }
+  const ext = extOf(selectedFile.name);
+  const opts = ALLOWED[ext] || [];
+  if(ext === 'doc'){
+    targetSel.innerHTML = '<option>.doc support nai — .docx করে upload করো</option>';
+    convertBtn.disabled = true; return;
+  }
+  if(!opts.length){
+    targetSel.innerHTML = '<option>এই format support nai</option>';
+    convertBtn.disabled = true; return;
+  }
+  opts.forEach(t => {
+    const o = document.createElement('option');
+    o.value = t; o.textContent = FORMAT_NAMES[t] || ('.' + t).toUpperCase();
+    targetSel.appendChild(o);
+  });
+  if(preferredTarget && opts.includes(preferredTarget)) targetSel.value = preferredTarget;
+  else if(preferredTarget === 'image-to-pdf' && opts.includes('pdf')) targetSel.value = 'pdf';
+  convertBtn.disabled = false;
+}
+
+function setFile(file){
+  if(!file) return;
+  selectedFile = file;
+  errBox.classList.remove('show'); okBox.classList.remove('show');
+  const mb = (file.size/1024/1024).toFixed(2);
+  fileInfo.textContent = '📎 ' + file.name + '  (' + mb + ' MB)';
+  fileInfo.classList.add('show');
+  refreshTargets();
+}
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' ') fileInput.click(); });
+fileInput.addEventListener('change', () => setFile(fileInput.files[0]));
+['dragenter','dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('drag'); }));
+['dragleave','drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('drag'); }));
+dropzone.addEventListener('drop', e => setFile(e.dataTransfer.files[0]));
+
+document.querySelectorAll('#chips .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#chips .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    preferredTarget = chip.dataset.to;
+    if(chip.dataset.also === 'image') preferredTarget = 'image-to-pdf';
+    // If a compatible file is already chosen, apply; else hint user
+    refreshTargets();
+    if(selectedFile){
+      targetSel.value = (preferredTarget === 'image-to-pdf') ? 'pdf' : preferredTarget;
+      if(!targetSel.value) targetSel.selectedIndex = 0;
+    }
+    dropzone.scrollIntoView({behavior:'smooth', block:'center'});
+    if(!selectedFile) fileInput.click();
+  });
+});
+
+function showError(msg){ errBox.textContent = '❌ ' + msg; errBox.classList.add('show'); okBox.classList.remove('show'); }
+
+convertBtn.addEventListener('click', async () => {
+  if(!selectedFile){ showError('আগে একটা file select করো।'); return; }
+  const target = targetSel.value;
+  errBox.classList.remove('show'); okBox.classList.remove('show');
+  progress.classList.add('show');
+  convertBtn.disabled = true;
+  convertBtn.innerHTML = '<span class="spinner"></span>Converting... একটু অপেক্ষা করো';
+  try{
+    const fd = new FormData();
+    fd.append('file', selectedFile);
+    fd.append('target', target);
+    const res = await fetch('/convert', {method:'POST', body:fd});
+    if(!res.ok){
+      let msg = 'Server error (' + res.status + ')';
+      try{ const j = await res.json(); if(j.error) msg = j.error; }catch(e){}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    let name = selectedFile.name.replace(/\.[^.]+$/, '') + '-converted.' + target;
+    const cd = res.headers.get('Content-Disposition') || '';
+    const m = cd.match(/filename="?([^"]+)"?/);
+    if(m) name = m[1];
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    okBox.innerHTML = '✅ Conversion সম্পন্ন! <b>' + name + '</b> download হয়েছে। আরেকটা file convert করতে নতুন file select করো।';
+    okBox.classList.add('show');
+  }catch(e){
+    showError(e.message || 'কিছু একটা ভুল হয়েছে। আবার চেষ্টা করো।');
+  }finally{
+    progress.classList.remove('show');
+    convertBtn.disabled = !selectedFile;
+    convertBtn.innerHTML = '🚀 Convert করো';
+  }
+});
+
+refreshTargets();
+$('year').textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
