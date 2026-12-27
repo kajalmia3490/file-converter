@@ -47,7 +47,7 @@ def health():
 @app.route("/convert", methods=["POST"])
 def convert():
     if "file" not in request.files or not request.files["file"].filename:
-        return jsonify(error="Age ekta file select koro."), 400
+        return jsonify(error="Please select a file first."), 400
 
     target = (request.form.get("target") or "").lower().strip().lstrip(".")
     upload = request.files["file"]
@@ -55,13 +55,13 @@ def convert():
     source_ext = os.path.splitext(original_name)[1].lower().lstrip(".")
 
     if source_ext == "doc":
-        return jsonify(error="Purano .doc format support nai. MS Word e file ta .docx hisেবে save kore upload koro."), 400
+        return jsonify(error="The old .doc format is not supported. Save the file as .docx in Word and upload again."), 400
     if source_ext not in converters.ALLOWED:
-        return jsonify(error=f"Ei format (. {source_ext}) support nai. Supported: {', '.join(sorted(converters.ALLOWED))}"), 400
+        return jsonify(error=f"Format (. {source_ext}) is not supported. Supported: {', '.join(sorted(converters.ALLOWED))}"), 400
     if not target:
         target = converters.ALLOWED[source_ext][0]
     if target not in converters.ALLOWED[source_ext]:
-        return jsonify(error=f".{source_ext} theke .{target} banano jay na. Options: {', '.join(converters.ALLOWED[source_ext])}"), 400
+        return jsonify(error=f"Cannot convert .{source_ext} to .{target}. Options: {', '.join(converters.ALLOWED[source_ext])}"), 400
 
     job_id = uuid.uuid4().hex[:8]
     stem = os.path.splitext(original_name)[0] or "file"
@@ -76,7 +76,7 @@ def convert():
             os.remove(in_path)
         except OSError:
             pass
-        return jsonify(error=f"Conversion fail hoise: {e}"), 500
+        return jsonify(error=f"Conversion failed: {e}"), 500
 
     download_ext = os.path.splitext(actual_path)[1].lstrip(".").lower()
     download_name = f"{stem}-converted.{download_ext}"
@@ -100,7 +100,7 @@ def convert():
 
 @app.errorhandler(413)
 def too_large(_):
-    return jsonify(error="File onek boro (max 100 MB). Choto file upload koro."), 413
+    return jsonify(error="File is too large (max 100 MB). Please upload a smaller file."), 413
 
 
 if __name__ == "__main__":

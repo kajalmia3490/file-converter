@@ -153,7 +153,7 @@ def pdf_to_image(in_path, out_path, target_ext):
 
     doc = fitz.open(in_path)
     if len(doc) == 0:
-        raise ValueError("PDF file khali / page nai.")
+        raise ValueError("PDF file is empty or has no pages.")
     if len(doc) == 1:
         pix = doc[0].get_pixmap(dpi=200)
         _pix_to_pil(pix).save(out_path, pil_fmt,
@@ -1242,7 +1242,7 @@ def pdf_to_excel(in_path, out_path):
 
     with pdfplumber.open(in_path) as pdfdoc:
         if not pdfdoc.pages:
-            raise ValueError("PDF e kono page nai.")
+            raise ValueError("PDF has no pages.")
         for idx, page in enumerate(pdfdoc.pages, start=1):
             ws = wb.create_sheet(f"Page {idx}"[:31])
             tables = page.extract_tables() or []
@@ -1270,8 +1270,8 @@ def pdf_to_excel(in_path, out_path):
                 text = page.extract_text() or ""
                 lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
                 if not lines:
-                    lines = ["(ei page e text/table pawa jaini)"]
-                ws["A1"] = "Text (table pawa jayni — page er text)"
+                    lines = ["(no text or table found on this page)"]
+                ws["A1"] = "Text (no table found — page text)"
                 ws["A1"].font = header_font
                 ws["A1"].fill = header_fill
                 for r_i, line in enumerate(lines, start=2):
@@ -1282,7 +1282,7 @@ def pdf_to_excel(in_path, out_path):
             ws.sheet_properties.pageSetUpPr.fitToPage = True
 
     if not wb.sheetnames:
-        wb.create_sheet("Sheet1")["A1"] = "(khali PDF)"
+        wb.create_sheet("Sheet1")["A1"] = "(empty PDF)"
     wb.save(out_path)
     return out_path
 
@@ -1344,7 +1344,7 @@ def excel_to_pdf(in_path, out_path):
     if not any_data:
         pdf.add_page()
         pdf.set_font(pdf.family, "", 12)
-        pdf.multi_cell(0, 7, "Empty file — kono data nai.")
+        pdf.multi_cell(0, 7, "Empty file — no data.")
     pdf.output(out_path)
     return out_path
 
@@ -1442,4 +1442,4 @@ def convert(in_path, out_path_no_ext_or_path, source_ext, target_ext):
     if source_ext == "csv" and target_ext == "xlsx":
         return csv_to_excel(in_path, out_path)
 
-    raise ValueError(f"Conversion support nai: .{source_ext} -> .{target_ext}")
+    raise ValueError(f"Conversion not supported: .{source_ext} -> .{target_ext}")
